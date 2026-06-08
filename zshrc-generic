@@ -1,0 +1,119 @@
+# Generic Zsh configuration
+
+# Path to your Oh My Zsh installation.
+export ZSH="$HOME/.oh-my-zsh"
+
+# Set name of the theme to load
+ZSH_THEME="robbyrussell"
+
+# Which plugins would you like to load?
+plugins=(git zsh-autosuggestions zsh-syntax-highlighting)
+
+source $ZSH/oh-my-zsh.sh
+
+# pnpm
+export PNPM_HOME="$HOME/.local/share/pnpm"
+case ":$PATH:" in
+  *":$PNPM_HOME:"*) ;;
+  *) export PATH="$PNPM_HOME:$PATH" ;;
+esac
+# pnpm end
+
+# Google Cloud SDK
+if [ -f "$HOME/google-cloud-sdk/path.zsh.inc" ]; then . "$HOME/google-cloud-sdk/path.zsh.inc"; fi
+if [ -f "$HOME/google-cloud-sdk/completion.zsh.inc" ]; then . "$HOME/google-cloud-sdk/completion.zsh.inc"; fi
+
+export KUBECONFIG="$HOME/.kube/config"
+
+# NVM
+export NVM_DIR="$HOME/.nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
+
+# Aliases
+alias ll='ls -alF'
+alias la='ls -A'
+alias l='ls -CF'
+alias alert='notify-send --urgency=low -i "$([ $? = 0 ] && echo terminal || echo error)" "$(history|tail -n1|sed -e '\''s/^\s*[0-9]\+\s*//;s/[;&|]\s*alert$//'\'')"'
+
+# Docker cleanup function
+function rmdocker() {
+    # Check prerequisites
+    command -v docker &> /dev/null || { echo "Error: Docker not found"; return 1; }
+    sudo docker info &> /dev/null || { echo "Error: Docker daemon not accessible"; return 1; }
+
+    # Show usage if no argument or invalid option
+    if [[ $# -eq 0 ]]; then
+        echo "Usage: rmdocker [a|c|i|v|n|f]"
+        echo "  a: Remove ALL containers, images, volumes and networks (including running ones)"
+        echo "  c: Remove all stopped containers"
+        echo "  i: Remove all unused images"
+        echo "  v: Remove all unused volumes"
+        echo "  n: Remove unused networks"
+        echo "  f: Same as 'a' - FORCE remove ALL Docker resources"
+        return 1
+    fi
+
+    case "$1" in
+        a) 
+            echo "🗑️  Removing ALL Docker resources (including running containers)..."
+            echo "Stopping all running containers..."
+            sudo docker stop $(sudo docker ps -q) 2>/dev/null || echo "No running containers to stop"
+            echo "Removing all containers..."
+            sudo docker rm -f $(sudo docker ps -aq) 2>/dev/null || echo "No containers to remove"
+            echo "Removing all images..."
+            sudo docker rmi -f $(sudo docker images -q) 2>/dev/null || echo "No images to remove"
+            echo "Removing all volumes..."
+            sudo docker volume rm $(sudo docker volume ls -q) 2>/dev/null || echo "No volumes to remove"
+            echo "Removing all networks..."
+            sudo docker network rm $(sudo docker network ls -q | grep -v bridge | grep -v host | grep -v none) 2>/dev/null || echo "No custom networks to remove"
+            echo "🧹 ALL Docker resources removed!"
+            ;;
+        c) 
+            echo "Removing all stopped containers..."
+            sudo docker container prune -f
+            echo "All stopped containers removed"
+            ;;
+        i) 
+            echo "Removing all unused images..."
+            sudo docker image prune -af
+            echo "All unused images removed"
+            ;;
+        v) 
+            echo "Removing all unused volumes..."
+            sudo docker volume prune -f
+            echo "All unused volumes removed"
+            ;;
+        n) 
+            echo "Removing unused networks..."
+            sudo docker network prune -f
+            echo "All unused networks removed"
+            ;;
+        f) 
+            echo "⚠️  FORCE REMOVING ALL DOCKER RESOURCES (including running containers)..."
+            echo "Stopping all running containers..."
+            sudo docker stop $(sudo docker ps -q) 2>/dev/null || echo "No running containers to stop"
+            echo "Removing all containers..."
+            sudo docker rm -f $(sudo docker ps -aq) 2>/dev/null || echo "No containers to remove"
+            echo "Removing all images..."
+            sudo docker rmi -f $(sudo docker images -q) 2>/dev/null || echo "No images to remove"
+            echo "Removing all volumes..."
+            sudo docker volume rm $(sudo docker volume ls -q) 2>/dev/null || echo "No volumes to remove"
+            echo "Removing all networks..."
+            sudo docker network rm $(sudo docker network ls -q | grep -v bridge | grep -v host | grep -v none) 2>/dev/null || echo "No custom networks to remove"
+            echo "🧹 ALL Docker resources forcefully removed!"
+            ;;
+        *) 
+            echo "Usage: rmdocker [a|c|i|v|n|f]"
+            echo "  a: Remove ALL containers, images, volumes and networks (including running ones)"
+            echo "  c: Remove all stopped containers"
+            echo "  i: Remove all unused images"
+            echo "  v: Remove all unused volumes"
+            echo "  n: Remove unused networks"
+            echo "  f: Same as 'a' - FORCE remove ALL Docker resources"
+            return 1
+            ;;
+    esac
+}
+
+export PATH="$HOME/.local/bin:$PATH"
